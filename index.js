@@ -171,7 +171,7 @@ client.on(Events.GuildMemberAdd, async (member) => {
 
   const embed = new EmbedBuilder()
     .setTitle('Member Baru Masuk')
-    .setColor(0x57f287)
+    .setColor(0x00FF00)
     .setThumbnail(member.user.displayAvatarURL())
     .addFields(
       { name: 'User', value: `${member.user.tag} (<@${member.id}>)`, inline: false },
@@ -186,8 +186,16 @@ client.on(Events.GuildMemberAdd, async (member) => {
     embed.addFields({ name: 'Peringatan', value: 'Akun ini baru dibuat kurang dari 7 hari.' });
   }
 
+  const verifyRow = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setLabel('Verify')
+      .setStyle(ButtonStyle.Link)
+      .setURL(`https://discord.com/channels/${GUILD_ID}/${ROLE_CHANNEL_ID}`)
+  );
+
   if (logChannel) {
-    await logChannel.send({ embeds: [embed] }).catch((err) => console.error('Gagal kirim log join:', err));
+    await logChannel.send({ embeds: [embed], components: [verifyRow] })
+      .catch((err) => console.error('Gagal kirim log join:', err));
   }
 });
 
@@ -202,7 +210,7 @@ client.on(Events.GuildMemberRemove, async (member) => {
 
   const embed = new EmbedBuilder()
     .setTitle('Member Keluar')
-    .setColor(0x0150e7)
+    .setColor(0xFF0000)
     .setThumbnail(member.user.displayAvatarURL())
     .addFields(
       { name: 'User', value: `${member.user.tag}`, inline: false },
