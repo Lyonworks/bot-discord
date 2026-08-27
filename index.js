@@ -3,9 +3,12 @@ const {
   Client,
   GatewayIntentBits,
   EmbedBuilder,
+  ContainerBuilder,
+  TextDisplayBuilder,
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  MessageFlags,
   Events,
 } = require('discord.js');
 const {
@@ -24,7 +27,7 @@ const LEAVE_LOG_CHANNEL_ID = process.env.LEAVE_LOG_CHANNEL_ID;
 const ROLE_CHANNEL_ID = process.env.ROLE_CHANNEL_ID;
 
 if (!TOKEN || !GUILD_ID || !VOICE_CHANNEL_ID) {
-  console.error('❌ Pastikan BOT_TOKEN, GUILD_ID, dan VOICE_CHANNEL_ID sudah diisi di file .env');
+  console.error('Pastikan BOT_TOKEN, GUILD_ID, dan VOICE_CHANNEL_ID sudah diisi di file .env');
   process.exit(1);
 }
 
@@ -41,17 +44,17 @@ const client = new Client({
 function connectToVoice() {
   const guild = client.guilds.cache.get(GUILD_ID);
   if (!guild) {
-    console.error('❌ Guild tidak ditemukan. Cek GUILD_ID.');
+    console.error('Guild tidak ditemukan. Cek GUILD_ID.');
     return;
   }
 
   const channel = guild.channels.cache.get(VOICE_CHANNEL_ID);
   if (!channel) {
-    console.error('❌ Voice channel tidak ditemukan. Cek VOICE_CHANNEL_ID.');
+    console.error('Voice channel tidak ditemukan. Cek VOICE_CHANNEL_ID.');
     return;
   }
 
-  console.log(`🔊 Mencoba join ke voice channel: ${channel.name}`);
+  console.log(`Mencoba join ke voice channel: ${channel.name}`);
 
   const connection = joinVoiceChannel({
     channelId: VOICE_CHANNEL_ID,
@@ -62,29 +65,29 @@ function connectToVoice() {
   });
 
   connection.on(VoiceConnectionStatus.Disconnected, async () => {
-    console.log('⚠️  Terputus dari voice, mencoba reconnect...');
+    console.log('Terputus dari voice, mencoba reconnect...');
     try {
       await Promise.race([
         entersState(connection, VoiceConnectionStatus.Signalling, 5_000),
         entersState(connection, VoiceConnectionStatus.Connecting, 5_000),
       ]);
     } catch (err) {
-      console.log('🔁 Reconnect otomatis gagal, join ulang manual...');
+      console.log('Reconnect otomatis gagal, join ulang manual...');
       connection.destroy();
       setTimeout(connectToVoice, 5_000);
     }
   });
 
   connection.on(VoiceConnectionStatus.Destroyed, () => {
-    console.log('🔁 Koneksi voice hancur, join ulang dalam 5 detik...');
+    console.log('Koneksi voice hancur, join ulang dalam 5 detik...');
     setTimeout(connectToVoice, 5_000);
   });
 
   connection.on('error', (err) => {
-    console.error('❌ Voice connection error:', err);
+    console.error('Voice connection error:', err);
   });
 
-  console.log('✅ Bot berhasil join dan standby di voice channel.');
+  console.log('Bot berhasil join dan standby di voice channel.');
 }
 
 // ==================== ROLE PICKER PANEL ====================
@@ -115,25 +118,38 @@ async function setupRolePickerPanel() {
 
   const channel = await client.channels.fetch(ROLE_CHANNEL_ID).catch(() => null);
   if (!channel) {
-    console.error('❌ ROLE_CHANNEL_ID tidak ditemukan.');
+    console.error('ROLE_CHANNEL_ID tidak ditemukan.');
     return;
   }
 
+  const buttonRows = buildRolePickerComponents();
+
+  const container = new ContainerBuilder()
+    .setAccentColor(0x5865f2)
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent('## GODBOYS')
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent('TEKAN BUTTON DI BAWAH INI UNTUK MENGAMBIL ROLE')
+    );
+
+  buttonRows.forEach((row) => container.addActionRowComponents(row));
+
   const messages = await channel.messages.fetch({ limit: 20 }).catch(() => null);
-  const existing = messages?.find(
-    (m) => m.author.id === client.user.id && m.embeds[0]?.title === 'GODBOYS'
-  );
-
-  const embed = new EmbedBuilder()
-    .setTitle('GODBOYS')
-    .setDescription('TEKAN BUTTON DI BAWAH INI UNTUK MENGAMBIL ROLE')
-    .setColor(0x5865f2);
-
-  const components = buildRolePickerComponents();
+  const existing = messages?.find((m) => m.author.id === client.user.id);
 
   if (existing) {
-    await channel.send({ embeds: [embed], components });
-    console.log('✅ Panel role picker dikirim ke channel.');
+    await existing.edit({
+      components: [container],
+      flags: MessageFlags.IsComponentsV2,
+    }).catch(() => {});
+    console.log('Panel role picker diperbarui.');
+  } else {
+    await channel.send({
+      components: [container],
+      flags: MessageFlags.IsComponentsV2,
+    });
+    console.log('Panel role picker dikirim ke channel.');
   }
 }
 
@@ -154,7 +170,7 @@ client.on(Events.GuildMemberAdd, async (member) => {
   const accountAgeDays = Math.floor((Date.now() - member.user.createdTimestamp) / 86_400_000);
 
   const embed = new EmbedBuilder()
-    .setTitle('📥 Member Baru Masuk')
+    .setTitle('Member Baru Masuk')
     .setColor(0x57f287)
     .setThumbnail(member.user.displayAvatarURL())
     .addFields(
@@ -167,7 +183,7 @@ client.on(Events.GuildMemberAdd, async (member) => {
     .setTimestamp();
 
   if (accountAgeDays < 7) {
-    embed.addFields({ name: '⚠️ Peringatan', value: 'Akun ini baru dibuat kurang dari 7 hari.' });
+    embed.addFields({ name: 'Peringatan', value: 'Akun ini baru dibuat kurang dari 7 hari.' });
   }
 
   if (logChannel) {
@@ -185,7 +201,7 @@ client.on(Events.GuildMemberRemove, async (member) => {
     : '-';
 
   const embed = new EmbedBuilder()
-    .setTitle('📤 Member Keluar')
+    .setTitle('Member Keluar')
     .setColor(0x0150e7)
     .setThumbnail(member.user.displayAvatarURL())
     .addFields(
@@ -216,21 +232,21 @@ client.on(Events.InteractionCreate, async (interaction) => {
   try {
     const role = await interaction.guild.roles.fetch(roleId);
     if (!role) {
-      await interaction.reply({ content: '❌ Role tidak ditemukan, hubungi admin.', ephemeral: true });
+      await interaction.reply({ content: 'Role tidak ditemukan, hubungi admin.', ephemeral: true });
       return;
     }
 
     if (member.roles.cache.has(roleId)) {
       await member.roles.remove(roleId);
-      await interaction.reply({ content: `✅ Role **${role.name}** dilepas.`, ephemeral: true });
+      await interaction.reply({ content: `Role **${role.name}** dilepas.`, ephemeral: true });
     } else {
       await member.roles.add(roleId);
-      await interaction.reply({ content: `✅ Role **${role.name}** ditambahkan.`, ephemeral: true });
+      await interaction.reply({ content: `Role **${role.name}** ditambahkan.`, ephemeral: true });
     }
   } catch (err) {
     console.error('Gagal proses role picker:', err);
     await interaction.reply({
-      content: '❌ Gagal mengubah role. Pastikan role bot berada di atas role yang dipilih.',
+      content: 'Gagal mengubah role. Pastikan role bot berada di atas role yang dipilih.',
       ephemeral: true,
     });
   }
@@ -239,7 +255,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 // ==================== READY & RECONNECT VOICE ====================
 
 client.once(Events.ClientReady, async () => {
-  console.log(`🤖 Login sebagai ${client.user.tag}`);
+  console.log(`Login sebagai ${client.user.tag}`);
   connectToVoice();
   await setupRolePickerPanel();
 });
@@ -249,7 +265,7 @@ client.on(Events.VoiceStateUpdate, (oldState, newState) => {
     const wasConnected = oldState.channelId === VOICE_CHANNEL_ID;
     const isConnected = newState.channelId === VOICE_CHANNEL_ID;
     if (wasConnected && !isConnected) {
-      console.log('⚠️  Bot keluar dari voice channel target, mencoba join lagi...');
+      console.log('Bot keluar dari voice channel target, mencoba join lagi...');
       const existing = getVoiceConnection(GUILD_ID);
       if (existing) existing.destroy();
       setTimeout(connectToVoice, 3_000);
