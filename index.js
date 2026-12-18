@@ -10,6 +10,7 @@ const {
   ButtonStyle,
   MessageFlags,
   Events,
+  ActivityType,
 } = require('discord.js');
 const {
   joinVoiceChannel,
@@ -166,6 +167,7 @@ async function getLeaveLogChannel() {
 }
 
 client.on(Events.GuildMemberAdd, async (member) => {
+  updateBotStatus();
   const logChannel = await getJoinLogChannel();
   const accountAgeDays = Math.floor((Date.now() - member.user.createdTimestamp) / 86_400_000);
 
@@ -200,6 +202,7 @@ client.on(Events.GuildMemberAdd, async (member) => {
 });
 
 client.on(Events.GuildMemberRemove, async (member) => {
+  updateBotStatus();
   const logChannel = await getLeaveLogChannel();
   if (!logChannel) return;
 
@@ -282,3 +285,38 @@ client.on(Events.VoiceStateUpdate, (oldState, newState) => {
 });
 
 client.login(TOKEN);
+
+// ==================== STATUS BOT (ONLINE & MEMBER) ====================
+
+const nf = new Intl.NumberFormat('id-ID');
+
+async function updateBotStatus() {
+  try {
+    const guild = await client.guilds.fetch({ guild: GUILD_ID, withCounts: true });
+
+    const total = guild.approximateMemberCount ?? guild.memberCount;
+    const online = guild.approximatePresenceCount ?? 0;
+
+    client.user.setPresence({
+      activities: [
+        {
+          name: 'status',
+          type: ActivityType.Custom,
+          state: `${nf.format(online)} online | ${nf.format(total)} member`,
+        },
+      ],
+      status: 'online',
+    });
+  } catch (err) {
+    console.error('Gagal update status bot:', err);
+  }
+}
+
+client.once(Events.ClientReady, async () => {
+  console.log(`Login sebagai ${client.user.tag}`);
+  connectToVoice();
+  await setupRolePickerPanel();
+
+  await updateBotStatus();
+  setInterval(updateBotStatus, 60_000);
+});
