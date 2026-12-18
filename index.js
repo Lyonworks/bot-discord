@@ -300,9 +300,8 @@ async function updateBotStatus() {
     client.user.setPresence({
       activities: [
         {
-          name: 'status',
-          type: ActivityType.Custom,
-          state: `${nf.format(online)} online | ${nf.format(total)} member`,
+          name: `${nf.format(online)} online | ${nf.format(total)} member`,
+          type: ActivityType.Watching,
         },
       ],
       status: 'online',
