@@ -292,7 +292,11 @@ const nf = new Intl.NumberFormat('id-ID');
 
 async function updateBotStatus() {
   try {
-    const guild = await client.guilds.fetch({ guild: GUILD_ID, withCounts: true });
+    const guild = await client.guilds.fetch({
+      guild: GUILD_ID,
+      withCounts: true,
+      force: true,
+    });
 
     const total = guild.approximateMemberCount ?? guild.memberCount;
     const online = guild.approximatePresenceCount ?? 0;
